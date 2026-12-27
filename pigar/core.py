@@ -132,8 +132,9 @@ class _LocatableRequirements(dict):
 
 class RequirementsAnalyzer(object):
 
-    def __init__(self, project_root):
+    def __init__(self, project_root, exclude_packages=()):
         self._project_root = project_root
+        self._excluded_packages = {canonicalize_name(name) for name in exclude_packages}
 
         self._installed_dists = installed_distributions()
         self._installed_dists_by_imports = installed_distributions_by_top_level_import_names(
@@ -279,6 +280,8 @@ class RequirementsAnalyzer(object):
         reqs: List[FrozenRequirement],
         from_annotation: bool,
     ):
+        if self._excluded_packages:
+            reqs = [req for req in reqs if req.canonical_name not in self._excluded_packages]
         requirements = self._requirements
         if import_name is not None and len(reqs) > 1:
             requirements = self._uncertain_requirements[import_name]
