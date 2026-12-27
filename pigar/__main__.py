@@ -150,6 +150,11 @@ def gohome():
     'Exclude files and directories for searching that match the given glob.',
 )
 @click.option(
+    '--exclude-package',
+    multiple=True,
+    help='Omit a distribution from the generated requirements. Can be repeated.',
+)
+@click.option(
     '--follow-symbolic-links/--dont-follow-symbolic-links',
     'follow_symbolic_links',
     default=True,
@@ -216,7 +221,8 @@ def gohome():
 def generate(
     requirement_file, with_referenced_comments, comparison_specifier,
     show_differences, visit_doc_string, exclude_glob, follow_symbolic_links,
-    dry_run, index_url, include_prereleases, question_answer, auto_select,
+    exclude_package, dry_run, index_url, include_prereleases, question_answer,
+    auto_select,
     experimental_features, project_path
 ):
     '''Generate requirements.txt for the given Python project.'''
@@ -248,7 +254,7 @@ def generate(
         )
         return [dists_mapping[i] for i in choosed]
 
-    analyzer = RequirementsAnalyzer(project_path)
+    analyzer = RequirementsAnalyzer(project_path, exclude_packages=exclude_package)
     analyzer.analyze_requirements(
         visit_doc_str=visit_doc_string,
         ignores=exclude_glob,

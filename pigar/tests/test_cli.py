@@ -63,6 +63,22 @@ class CliTests(unittest.TestCase):
                     self.assertEqual(len(parts1), len(parts2))
                     self.assertEqual(parts1[0], parts2[0])
 
+    def test_generate_exclude_package(self):
+        runner = CliRunner()
+        with runner.isolated_filesystem():
+            with open("app.py", "w") as f:
+                f.write("import click, colorama, nbformat\n")
+            result = runner.invoke(
+                cli,
+                ["gen", "--exclude-package", "Click", "--exclude-package", "colorama"],
+            )
+            self.assertEqual(result.exit_code, 0, result.output)
+            lines = self._read_filelines("requirements.txt")
+            self.assertEqual(
+                [line.split("==")[0] for line in lines if "==" in line],
+                ["nbformat"],
+            )
+
     def test_check(self):
         expected_requirements = self._pigar_requirements
         runner = CliRunner()
