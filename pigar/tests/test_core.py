@@ -121,6 +121,54 @@ class RequirementsAnalyzerTests(unittest.TestCase):
             self.assertIsNotNone(expected_locs)
             self.assertEqual(locs.sorted_items(), expected_locs)
 
+    def _analyze_with_excluded(self, exclude_packages, dists_filter=None):
+        analyzer = RequirementsAnalyzer(
+            self._path, exclude_packages=exclude_packages
+        )
+        analyzer._installed_dists = {
+            req.canonical_name: req
+            for reqs in self._installed_dists_by_imports.values()
+            for req in reqs
+        }
+        analyzer._installed_dists_by_imports = self._installed_dists_by_imports
+        analyzer.analyze_requirements(
+            visit_doc_str=True,
+            dists_filter=dists_filter,
+            enable_requirement_annotations=True,
+        )
+        return analyzer
+
+    def test_exclude_packages_before_resolving_ambiguous_imports(self):
+        asked = []
+
+        def _dists_filter(import_name, locations, distributions, best_match):
+            asked.append(import_name)
+            return [best_match]
+
+        analyzer = self._analyze_with_excluded([], _dists_filter)
+        self.assertEqual(asked, ['pkg'])
+        self.assertIn('Pkg', analyzer._requirements)
+
+        asked.clear()
+        analyzer = self._analyze_with_excluded(['pkg'], _dists_filter)
+        self.assertEqual(asked, [])
+        self.assertNotIn('Pkg', analyzer._requirements)
+        self.assertIn('Pkg-fork', analyzer._requirements)
+        self.assertEqual(len(analyzer._uncertain_requirements), 0)
+
+    def test_exclude_all_packages_of_an_import(self):
+        analyzer = self._analyze_with_excluded(['Pkg', 'pkg_fork'])
+        self.assertNotIn('Pkg', analyzer._requirements)
+        self.assertNotIn('Pkg-fork', analyzer._requirements)
+        self.assertNotIn('pkg', analyzer._unknown_imports)
+
+    def test_exclude_annotated_packages(self):
+        analyzer = self._analyze_with_excluded(['annotations_a', 'annotations'])
+        self.assertNotIn('annotations-a', analyzer._requirements)
+        self.assertNotIn('annotations', analyzer._requirements)
+        self.assertIn('annotations-b', analyzer._requirements)
+        self.assertEqual(len(analyzer._unknown_dists_from_annotaions), 0)
+
 
 class StdlibTest(unittest.TestCase):
 
