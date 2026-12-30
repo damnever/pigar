@@ -204,7 +204,7 @@ class RequirementsAnalyzer(object):
                 if name in self._installed_dists_by_imports:
                     reqs = self._installed_dists_by_imports[name]
                     locs = _Locations.build_from(module.file, module.lineno)
-                    reqs = self._maybe_filter_distributions_with_same_import_name(
+                    reqs = self._select_distributions(
                         name, locs, reqs, dists_filter
                     )
                     self._record_requirements(
@@ -231,6 +231,8 @@ class RequirementsAnalyzer(object):
                 )
                 _resolve(module, True)
             elif annotation.distribution_name is not None:
+                if self._is_excluded(annotation.distribution_name):
+                    continue
                 req = self._installed_dists.get(
                     canonicalize_name(annotation.distribution_name), None
                 )
@@ -261,8 +263,10 @@ class RequirementsAnalyzer(object):
                 for req in self._installed_dists.values():
                     if req.contains_file(code_path):
                         # XXX: there is an issue if multiple distributions has the same path..
-                        # reqs = self._maybe_filter_distributions_with_same_import_name( name, locs, reqs, dists_filter)
-                        self._record_requirements(name, locs, [req], False)
+                        reqs = self._select_distributions(
+                            name, locs, [req], dists_filter
+                        )
+                        self._record_requirements(name, locs, reqs, False)
                         logger.debug(
                             "the import name is importable(no top levels contains it): %s",
                             name
@@ -280,8 +284,6 @@ class RequirementsAnalyzer(object):
         reqs: List[FrozenRequirement],
         from_annotation: bool,
     ):
-        if self._excluded_packages:
-            reqs = [req for req in reqs if req.canonical_name not in self._excluded_packages]
         requirements = self._requirements
         if import_name is not None and len(reqs) > 1:
             requirements = self._uncertain_requirements[import_name]
@@ -343,7 +345,7 @@ class RequirementsAnalyzer(object):
                         )
                     if distributions is None:
                         continue
-                    distributions = self._maybe_filter_distributions_with_same_import_name(
+                    distributions = self._select_distributions(
                         name, locs, distributions, dists_filter
                     )
                     found.add(name)
@@ -460,9 +462,15 @@ class RequirementsAnalyzer(object):
                 )
             )
 
-    def _maybe_filter_distributions_with_same_import_name(
+    def _is_excluded(self, distribution_name):
+        return canonicalize_name(distribution_name) in self._excluded_packages
+
+    def _select_distributions(
         self, import_name, locations, distributions, dists_filter=None
     ):
+        distributions = [
+            dist for dist in distributions if not self._is_excluded(dist.name)
+        ]
         if dists_filter is None or len(distributions) <= 1:
             return distributions
         # We can use `functools.cache` in later versions of Python.
