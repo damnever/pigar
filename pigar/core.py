@@ -536,8 +536,11 @@ async def check_requirements_latest_versions(
                 logger.error(
                     'search latest version for %s failed: %r', req.name, e
                 )
+        name = req.name
+        if req.requirement is not None and req.requirement.extras:
+            name += '[{}]'.format(','.join(sorted(req.requirement.extras)))
         return LocalRequirementWithLatestVersion(
-            req.name, req.specifier, local_version or '', latest_version or ''
+            name, req.specifier, local_version or '', latest_version or ''
         )
 
     async with PyPIDistributions(index_url=pypi_index_url) as pypi_dists:
